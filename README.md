@@ -2,7 +2,7 @@
 
 A lightweight GitHub contributions heatmap and PR/issue notification widget for the [Omarchy](https://omarchy.org) top bar.
 
-![GitHub Widgets Omarchy Preview](docs/widget-preview.png)
+![GitHub Widgets Omarchy Preview](docs/omarchy-preview.png)
 
 ## Features
 
