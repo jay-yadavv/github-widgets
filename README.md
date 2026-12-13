@@ -10,6 +10,15 @@ A lightweight GitHub contributions heatmap and PR/issue notification widget for 
 - **Gentle on rate limits**: Conditional `ETag` / `Last-Modified` polling for notifications (`304 Not Modified`) and TTL caching for GraphQL queries
 - **Zero Python dependencies**: Pure Python 3 standard library using your local `gh` CLI session
 
+## Lightweight & Minimal Footprint
+
+Built to stay fast and tiny without Electron or heavy background runtimes:
+
+- **Plugin install size**: **< 500 KB** (`~436 KB` on disk)
+- **Runtime cache**: **< 50 KB** (`state.json` + `meta.json` under `$XDG_CACHE_HOME/omarchy/jay.github-desktop/`)
+- **Zero external packages**: No `pip install`, no Node/npm runtime, and no background bloat
+- **Future cross-platform CLI**: Planned standalone native Go binaries (~4–7 MB single executable per OS for macOS, Windows, and Linux) — end users will not need Go or Python installed, and each OS downloads only its own minimal binary
+
 ## Installation
 
 Install directly with the Omarchy plugin CLI:
