@@ -1,0 +1,11 @@
+{
+  "widget.title": "GitHub",
+  "metric.contributions": "CONTRIBUTIONS",
+  "stats.today": "Today",
+  "stats.sevenDays": "7d",
+  "stats.streak": "Streak",
+  "section.notifications": "NOTIFICATIONS",
+  "empty.syncing": "Syncing GitHub updates...",
+  "empty.unread": "No unread notifications",
+  "empty.all": "No notifications"
+}

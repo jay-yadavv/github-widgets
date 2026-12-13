@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "jay.github-desktop",
+  "name": "GitHub Widgets",
+  "version": "1.0.0",
+  "author": "jay-yadavv",
+  "description": "GitHub contributions heatmap and PR/issue notification widget for the Omarchy top bar.",
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "service": "Main.qml",
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "GitHub",
+    "description": "GitHub contributions heatmap and PR/issue updates",
+    "category": "Info",
+    "defaultSection": "centerEnd",
+    "allowMultiple": false
+  }
+}
