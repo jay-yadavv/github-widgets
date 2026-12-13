@@ -198,6 +198,61 @@ class FetchGitHubTests(unittest.TestCase):
         self.assertEqual(data["items"][0]["statusTag"], "PR Open")
         self.assertEqual(data["items"][1]["statusTag"], "Issue")
 
+    def test_enrich_subjects_skips_graphql_when_cached_merged_or_unchanged(self) -> None:
+        items = [
+            {
+                "updated_at": "2026-12-04T08:00:00Z",
+                "subject": {
+                    "type": "PullRequest",
+                    "url": "https://api.github.com/repos/org/repo/pulls/10",
+                },
+            }
+        ]
+        cache = {
+            "https://api.github.com/repos/org/repo/pulls/10": {
+                "kind": "pr",
+                "state": "MERGED",
+                "merged": True,
+                "isDraft": False,
+                "reviewDecision": "",
+                "_updatedAt": "2026-12-04T08:00:00Z",
+            }
+        }
+        with mock.patch.object(fg, "run_gh") as mocked:
+            out = fg.enrich_subjects("gh", items, enriched_cache=cache)
+        mocked.assert_not_called()
+        self.assertTrue(out["https://api.github.com/repos/org/repo/pulls/10"]["merged"])
+
+    def test_main_fast_path_skips_subprocess_when_cache_fresh(self) -> None:
+        import io
+        import os
+        import tempfile
+        import time
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cdir = Path(tmp) / "omarchy" / "jay.github-desktop"
+            cdir.mkdir(parents=True)
+            now = int(time.time())
+            fg.atomic_write_json(cdir / "state.json", {"calendar": {"total": 7}, "notifications": {"unreadCount": 0, "items": []}, "updatedAt": now})
+            fg.atomic_write_json(
+                cdir / "meta.json",
+                {
+                    "calendar_fetched_at": now,
+                    "notif_fetched_at": now,
+                    "notif_filter_version": fg.NOTIF_FILTER_VERSION,
+                },
+            )
+            buf = io.StringIO()
+            with mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tmp}), \
+                 mock.patch.object(fg, "find_gh_binary") as mock_find, \
+                 mock.patch("sys.argv", ["fetch_github.py"]), \
+                 mock.patch("sys.stdout", buf):
+                rc = fg.main()
+            self.assertEqual(rc, 0)
+            mock_find.assert_not_called()
+            self.assertEqual(json.loads(buf.getvalue())["calendar"]["total"], 7)
+
 
 if __name__ == "__main__":
     unittest.main()

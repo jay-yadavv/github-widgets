@@ -79,7 +79,8 @@ Panel {
     root.nowEpoch = Math.floor(Date.now() / 1000)
     cacheReader.reload()
     root.controller.show()
-    root.triggerFetch(false)
+    var lastSync = Number((root.githubState && root.githubState.updatedAt) || 0)
+    if ((root.nowEpoch - lastSync) >= 25) root.triggerFetch(false)
   }
 
   Component.onCompleted: cacheReader.reload()

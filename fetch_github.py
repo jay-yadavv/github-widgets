@@ -8,6 +8,7 @@ GraphQL caching for the contribution calendar and PR/Issue state enrichment.
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import datetime as dt
 import json
 import os
@@ -69,7 +70,9 @@ CALENDAR_QUERY = """
 """.strip()
 
 
-def find_gh_binary() -> str:
+def find_gh_binary(cached_bin: str = "") -> str:
+    if cached_bin and os.path.isfile(cached_bin) and os.access(cached_bin, os.X_OK):
+        return cached_bin
     home = Path.home()
     mise_root = home / ".local/share/mise/installs/gh/latest"
     if mise_root.is_dir():
@@ -82,6 +85,8 @@ def find_gh_binary() -> str:
     for candidate in (
         home / ".local/share/mise/shims/gh",
         home / ".local/bin/gh",
+        Path("/opt/homebrew/bin/gh"),
+        Path("/usr/local/bin/gh"),
         Path("/usr/bin/gh"),
     ):
         if candidate.is_file() and os.access(candidate, os.X_OK):
@@ -268,9 +273,16 @@ def parse_http_response(raw: str) -> tuple[int, dict[str, str], str]:
     return status_code, headers, body
 
 
-def enrich_subjects(gh_bin: str, items: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    targets: list[tuple[str, str, str, str, int]] = []
+def enrich_subjects(
+    gh_bin: str,
+    items: list[dict[str, Any]],
+    enriched_cache: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, dict[str, Any]]:
+    result: dict[str, dict[str, Any]] = {}
+    targets: list[tuple[str, str, str, str, int, str]] = []
     seen: set[str] = set()
+    cache = enriched_cache if isinstance(enriched_cache, dict) else {}
+
     for item in items[:MAX_NOTIFICATIONS]:
         subject_url = str((item.get("subject") or {}).get("url") or "")
         if not subject_url or subject_url in seen:
@@ -282,16 +294,25 @@ def enrich_subjects(gh_bin: str, items: list[dict[str, Any]]) -> dict[str, dict[
         if not (SAFE_REPO_PART_RE.match(owner) and SAFE_REPO_PART_RE.match(repo)):
             continue
         seen.add(subject_url)
-        targets.append((subject_url, owner, repo, kind, int(num_str)))
+        updated_at = str(item.get("updated_at") or "")
+        cached = cache.get(subject_url)
+        if isinstance(cached, dict) and (
+            cached.get("merged")
+            or cached.get("state") == "CLOSED"
+            or (updated_at and cached.get("_updatedAt") == updated_at)
+        ):
+            result[subject_url] = cached
+            continue
+        targets.append((subject_url, owner, repo, kind, int(num_str), updated_at))
 
     if not targets:
-        return {}
+        return result
 
     clauses = []
-    alias_to_url: dict[str, str] = {}
-    for idx, (subject_url, owner, repo, kind, num) in enumerate(targets):
+    alias_to_meta: dict[str, tuple[str, str]] = {}
+    for idx, (subject_url, owner, repo, kind, num, updated_at) in enumerate(targets):
         alias = f"n{idx}"
-        alias_to_url[alias] = subject_url
+        alias_to_meta[alias] = (subject_url, updated_at)
         if kind == "pulls":
             clauses.append(
                 f'{alias}: repository(owner: "{owner}", name: "{repo}") {{ '
@@ -306,37 +327,44 @@ def enrich_subjects(gh_bin: str, items: list[dict[str, Any]]) -> dict[str, dict[
     query = "{ " + " ".join(clauses) + " }"
     proc = run_gh(gh_bin, ["api", "graphql", "-f", f"query={query}"])
     if not proc.stdout.strip():
-        return {}
+        return result
 
     try:
         payload = json.loads(proc.stdout)
         data = (payload or {}).get("data") or {}
     except json.JSONDecodeError:
-        return {}
+        return result
     if not isinstance(data, dict) or not data:
-        return {}
+        return result
 
-    result: dict[str, dict[str, Any]] = {}
-    for alias, subject_url in alias_to_url.items():
+    for alias, (subject_url, updated_at) in alias_to_meta.items():
         repo_node = data.get(alias) or {}
         if repo_node.get("pullRequest"):
             pr = repo_node["pullRequest"]
-            result[subject_url] = {
+            entry = {
                 "kind": "pr",
                 "state": str(pr.get("state") or "").upper(),
                 "merged": bool(pr.get("merged")),
                 "isDraft": bool(pr.get("isDraft")),
                 "reviewDecision": str(pr.get("reviewDecision") or ""),
+                "_updatedAt": updated_at,
             }
+            result[subject_url] = entry
+            if isinstance(enriched_cache, dict):
+                enriched_cache[subject_url] = entry
         elif repo_node.get("issue"):
             issue = repo_node["issue"]
-            result[subject_url] = {
+            entry = {
                 "kind": "issue",
                 "state": str(issue.get("state") or "").upper(),
                 "merged": False,
                 "isDraft": False,
                 "reviewDecision": "",
+                "_updatedAt": updated_at,
             }
+            result[subject_url] = entry
+            if isinstance(enriched_cache, dict):
+                enriched_cache[subject_url] = entry
     return result
 
 
@@ -429,6 +457,7 @@ def fetch_notifications(
     etag: str,
     last_modified: str,
     force: bool,
+    enriched_cache: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[bool, dict[str, Any] | None, str, str]:
     args = [
         "api",
@@ -478,7 +507,7 @@ def fetch_notifications(
 
     unread_count = sum(1 for item, _ in deduped if item.get("unread"))
     top_items = [pair[0] for pair in deduped[:MAX_NOTIFICATIONS]]
-    enriched = enrich_subjects(gh_bin, top_items)
+    enriched = enrich_subjects(gh_bin, top_items, enriched_cache=enriched_cache)
     items = []
     for item, cnt in deduped[:MAX_NOTIFICATIONS]:
         entry = classify_notification(item, enriched)
@@ -510,36 +539,83 @@ def main() -> int:
         meta = {}
 
     now = int(time.time())
-    gh_bin = find_gh_binary()
-    errors: list[str] = []
-
     cal_age = now - int(meta.get("calendar_fetched_at") or 0)
-    if args.force or cal_age >= CALENDAR_TTL_SECS or "calendar" not in state:
-        try:
-            state["calendar"] = fetch_calendar(gh_bin)
-            meta["calendar_fetched_at"] = now
-        except Exception as exc:
-            errors.append(f"calendar: {exc}")
+    need_cal = args.force or cal_age >= CALENDAR_TTL_SECS or "calendar" not in state
 
     notif_age = now - int(meta.get("notif_fetched_at") or 0)
     filter_changed = int(meta.get("notif_filter_version") or 0) != NOTIF_FILTER_VERSION
     force_notif = args.force or filter_changed or "notifications" not in state
-    if force_notif or notif_age >= NOTIF_TTL_SECS:
-        try:
-            changed, notif_data, new_etag, new_last_mod = fetch_notifications(
+    need_notif = force_notif or notif_age >= NOTIF_TTL_SECS
+
+    # Fast path: when both caches are fresh, return immediately without spawning gh.
+    if not need_cal and not need_notif:
+        print(json.dumps(state, separators=(",", ":"), ensure_ascii=False))
+        return 0
+
+    gh_bin = find_gh_binary(str(meta.get("gh_bin") or ""))
+    meta["gh_bin"] = gh_bin
+    enriched_cache = meta.get("enriched_cache")
+    if not isinstance(enriched_cache, dict):
+        enriched_cache = {}
+    errors: list[str] = []
+
+    if need_cal and need_notif:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            fut_cal = pool.submit(fetch_calendar, gh_bin)
+            fut_notif = pool.submit(
+                fetch_notifications,
                 gh_bin,
                 "" if filter_changed else str(meta.get("notif_etag") or ""),
                 "" if filter_changed else str(meta.get("notif_last_modified") or ""),
                 force_notif,
+                enriched_cache,
             )
-            if changed and notif_data is not None:
-                state["notifications"] = notif_data
-            meta["notif_etag"] = new_etag
-            meta["notif_last_modified"] = new_last_mod
-            meta["notif_fetched_at"] = now
-            meta["notif_filter_version"] = NOTIF_FILTER_VERSION
-        except Exception as exc:
-            errors.append(f"notifications: {exc}")
+            try:
+                state["calendar"] = fut_cal.result()
+                meta["calendar_fetched_at"] = now
+            except Exception as exc:
+                errors.append(f"calendar: {exc}")
+            try:
+                changed, notif_data, new_etag, new_last_mod = fut_notif.result()
+                if changed and notif_data is not None:
+                    state["notifications"] = notif_data
+                meta["notif_etag"] = new_etag
+                meta["notif_last_modified"] = new_last_mod
+                meta["notif_fetched_at"] = now
+                meta["notif_filter_version"] = NOTIF_FILTER_VERSION
+            except Exception as exc:
+                errors.append(f"notifications: {exc}")
+    else:
+        if need_cal:
+            try:
+                state["calendar"] = fetch_calendar(gh_bin)
+                meta["calendar_fetched_at"] = now
+            except Exception as exc:
+                errors.append(f"calendar: {exc}")
+
+        if need_notif:
+            try:
+                changed, notif_data, new_etag, new_last_mod = fetch_notifications(
+                    gh_bin,
+                    "" if filter_changed else str(meta.get("notif_etag") or ""),
+                    "" if filter_changed else str(meta.get("notif_last_modified") or ""),
+                    force_notif,
+                    enriched_cache,
+                )
+                if changed and notif_data is not None:
+                    state["notifications"] = notif_data
+                meta["notif_etag"] = new_etag
+                meta["notif_last_modified"] = new_last_mod
+                meta["notif_fetched_at"] = now
+                meta["notif_filter_version"] = NOTIF_FILTER_VERSION
+            except Exception as exc:
+                errors.append(f"notifications: {exc}")
+
+    # Bound enrichment cache size to avoid unbounded meta.json growth.
+    if len(enriched_cache) > 64:
+        for stale_key in list(enriched_cache.keys())[:-64]:
+            del enriched_cache[stale_key]
+    meta["enriched_cache"] = enriched_cache
 
     state["updatedAt"] = now
     state["error"] = "; ".join(errors) if errors else ""
