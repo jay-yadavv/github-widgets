@@ -4,6 +4,7 @@ import qs.Commons
 import qs.Commons as Commons
 
 // GitHub contributions heatmap + PR/issue notification card for the Omarchy bar popup.
+// Includes Impact Score with category breakdown.
 ColumnLayout {
   id: cardRoot
 
@@ -13,16 +14,20 @@ ColumnLayout {
   property bool loading: false
   property string filterMode: "all" // "all" | "prs" | "issues" | "unread"
   property int nowEpoch: Math.floor(Date.now() / 1000)
+  property string metricMode: "contributions" // "contributions" | "impact"
 
   signal refreshRequested()
   signal filterCycled()
   signal openUrlRequested(string url)
+  signal metricToggled()
 
   function asList(val) {
     return (val && typeof val === "object" && typeof val.length === "number") ? val : []
   }
 
   readonly property var calendar: (githubState && githubState.calendar) ? githubState.calendar : ({})
+  readonly property var impactObj: (githubState && githubState.impact) ? githubState.impact : ({})
+  readonly property var categoriesObj: (githubState && githubState.categories) ? githubState.categories : ({})
   readonly property var notificationsObj: (githubState && githubState.notifications) ? githubState.notifications : ({})
   readonly property var weeksData: asList(calendar.weeks)
   readonly property int unreadCount: Number(notificationsObj.unreadCount || 0)
@@ -40,6 +45,19 @@ ColumnLayout {
       if (out.length >= 8) break
     }
     return out
+  }
+
+  readonly property var categorySpecs: [
+    { key: "code", label: "cat.code", color: Color.accent },
+    { key: "reviews", label: "cat.reviews", color: "#94b8ff" },
+    { key: "docs", label: "cat.docs", color: "#f3c977" },
+    { key: "triage", label: "cat.triage", color: "#d49cff" },
+    { key: "maintenance", label: "cat.maintenance", color: "#7dd3c8" }
+  ]
+
+  function catStat(catKey) {
+    var obj = cardRoot.categoriesObj[catKey]
+    return obj ? obj : ({ count: 0, score: 0, share: 0 })
   }
 
   spacing: 8
@@ -96,6 +114,15 @@ ColumnLayout {
     if (cardRoot.filterMode === "issues") return "Issues"
     if (cardRoot.filterMode === "unread") return "Unread"
     return "All"
+  }
+
+  function metricLabel() {
+    return cardRoot.metricMode === "impact" ? strings.t("metric.impact") : strings.t("metric.contributions")
+  }
+
+  function toggleMetric() {
+    cardRoot.metricMode = cardRoot.metricMode === "impact" ? "contributions" : "impact"
+    cardRoot.metricToggled()
   }
 
   // Header: handle + unread badge + last sync + refresh button
@@ -171,7 +198,7 @@ ColumnLayout {
     }
   }
 
-  // Contributions section: 24-week Canvas heatmap + stats column
+  // Contributions / Impact section: Canvas heatmap + Hero metric + sub-stats
   RowLayout {
     Layout.fillWidth: true
     spacing: 14
@@ -222,74 +249,123 @@ ColumnLayout {
 
     ColumnLayout {
       Layout.fillWidth: true
-      Layout.minimumWidth: 96
+      Layout.minimumWidth: 104
       Layout.alignment: Qt.AlignVCenter
-      spacing: 3
+      spacing: 2
 
-      PlainText {
-        text: String(cardRoot.calendar.total !== undefined ? cardRoot.calendar.total : "--")
-        font.pixelSize: Style.font.display
-        font.bold: true
-        color: Color.foreground
-      }
-
-      PlainText {
-        text: strings.t("metric.contributions")
-        font.pixelSize: 9
-        font.bold: true
-        color: Util.alpha(Color.foreground, 0.55)
+      // Hero metric (toggleable Contributions <-> Impact)
+      Item {
+        Layout.fillWidth: true
+        implicitHeight: heroCol.implicitHeight
+        ColumnLayout {
+          id: heroCol
+          anchors.left: parent.left
+          anchors.right: parent.right
+          spacing: 0
+          PlainText {
+            readonly property var heroVal: cardRoot.metricMode === "impact" ? cardRoot.impactObj.total : cardRoot.calendar.total
+            text: String(heroVal !== undefined ? heroVal : "--")
+            font.pixelSize: Style.font.display
+            font.bold: true
+            color: cardRoot.metricMode === "impact" ? Color.accent : Color.foreground
+          }
+          PlainText {
+            text: cardRoot.metricMode === "impact" ? (strings.t("metric.impact") + " \u21c4") : (strings.t("metric.contributions") + " \u21c4")
+            font.pixelSize: 9
+            font.bold: true
+            color: Util.alpha(Color.foreground, 0.58)
+          }
+        }
+        MouseArea {
+          anchors.fill: parent
+          cursorShape: Qt.PointingHandCursor
+          onClicked: cardRoot.toggleMetric()
+        }
       }
 
       Item { implicitHeight: 2 }
 
       RowLayout {
         Layout.fillWidth: true
-        spacing: 8
-        PlainText {
-          text: strings.t("stats.today")
-          font.pixelSize: Style.font.caption - 1
-          color: Util.alpha(Color.foreground, 0.6)
-        }
+        PlainText { text: cardRoot.metricMode === "impact" ? strings.t("stats.raw") : strings.t("stats.today"); font.pixelSize: Style.font.caption - 1; color: Util.alpha(Color.foreground, 0.6) }
         Item { Layout.fillWidth: true }
         PlainText {
-          text: String(cardRoot.calendar.today !== undefined ? cardRoot.calendar.today : 0)
-          font.pixelSize: Style.font.caption - 1
-          font.bold: true
-          color: Color.accent
+          text: String(cardRoot.metricMode === "impact" ? (cardRoot.calendar.total || 0) : (cardRoot.calendar.today || 0))
+          font.pixelSize: Style.font.caption - 1; font.bold: true; color: cardRoot.metricMode === "impact" ? Color.foreground : Color.accent
         }
       }
 
       RowLayout {
         Layout.fillWidth: true
-        spacing: 8
-        PlainText {
-          text: strings.t("stats.sevenDays")
-          font.pixelSize: Style.font.caption - 1
-          color: Util.alpha(Color.foreground, 0.6)
-        }
+        PlainText { text: strings.t("stats.today"); font.pixelSize: Style.font.caption - 1; color: Util.alpha(Color.foreground, 0.6) }
         Item { Layout.fillWidth: true }
         PlainText {
-          text: String(cardRoot.calendar.last7Days !== undefined ? cardRoot.calendar.last7Days : 0)
-          font.pixelSize: Style.font.caption - 1
-          font.bold: true
-          color: Color.foreground
+          text: String(cardRoot.metricMode === "impact" ? (cardRoot.impactObj.today || 0) : (cardRoot.calendar.today || 0))
+          font.pixelSize: Style.font.caption - 1; font.bold: true; color: Color.accent
         }
       }
 
       RowLayout {
         Layout.fillWidth: true
-        spacing: 8
-        PlainText {
-          text: strings.t("stats.streak")
-          font.pixelSize: Style.font.caption - 1
-          color: Util.alpha(Color.foreground, 0.6)
-        }
+        PlainText { text: strings.t("stats.sevenDays"); font.pixelSize: Style.font.caption - 1; color: Util.alpha(Color.foreground, 0.6) }
         Item { Layout.fillWidth: true }
         PlainText {
-          text: String(cardRoot.calendar.currentStreak !== undefined ? cardRoot.calendar.currentStreak : 0) + "d"
-          font.pixelSize: Style.font.caption - 1
-          font.bold: true
-          color: Color.foreground
+          text: String(cardRoot.metricMode === "impact" ? (cardRoot.impactObj.last7Days || 0) : (cardRoot.calendar.last7Days || 0))
+          font.pixelSize: Style.font.caption - 1; font.bold: true; color: Color.foreground
+        }
+      }
+
+      RowLayout {
+        Layout.fillWidth: true
+        PlainText { text: cardRoot.metricMode === "impact" ? strings.t("stats.signal") : strings.t("stats.streak"); font.pixelSize: Style.font.caption - 1; color: Util.alpha(Color.foreground, 0.6) }
+        Item { Layout.fillWidth: true }
+        PlainText {
+          text: cardRoot.metricMode === "impact" ? (String(cardRoot.impactObj.signalRatio || 0) + "%") : (String(cardRoot.calendar.currentStreak || 0) + "d")
+          font.pixelSize: Style.font.caption - 1; font.bold: true; color: Color.foreground
+        }
+      }
+    }
+  }
+
+  // Impact Categories breakdown
+  ColumnLayout {
+    visible: cardRoot.metricMode === "impact" && Object.keys(cardRoot.categoriesObj).length > 0
+    Layout.fillWidth: true
+    spacing: 4
+
+    RowLayout {
+      Layout.fillWidth: true
+      spacing: 6
+      PlainText {
+        text: strings.t("section.categories")
+        font.pixelSize: 9
+        font.bold: true
+        color: Util.alpha(Color.foreground, 0.6)
+      }
+    }
+
+    RowLayout {
+      Layout.fillWidth: true
+      spacing: 4
+      Repeater {
+        model: cardRoot.categorySpecs
+        delegate: Rectangle {
+          required property var modelData
+          readonly property var stat: cardRoot.catStat(modelData.key)
+          radius: 4
+          color: Util.alpha(modelData.color, 0.14)
+          border.width: 1
+          border.color: Util.alpha(modelData.color, 0.4)
+          implicitWidth: catLbl.implicitWidth + 10
+          implicitHeight: 16
+          PlainText {
+            id: catLbl
+            anchors.centerIn: parent
+            text: strings.t(modelData.label) + " " + String(stat.score || 0)
+            font.pixelSize: 8
+            font.bold: true
+            color: modelData.color
+          }
         }
       }
     }

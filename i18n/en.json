@@ -1,11 +1,20 @@
 {
   "widget.title": "GitHub",
   "metric.contributions": "CONTRIBUTIONS",
+  "metric.impact": "IMPACT",
   "stats.today": "Today",
   "stats.sevenDays": "7d",
   "stats.streak": "Streak",
+  "stats.raw": "Raw",
+  "stats.signal": "Signal",
   "section.notifications": "NOTIFICATIONS",
+  "section.categories": "CATEGORIES",
   "empty.syncing": "Syncing GitHub updates...",
   "empty.unread": "No unread notifications",
-  "empty.all": "No notifications"
+  "empty.all": "No notifications",
+  "cat.code": "Code",
+  "cat.reviews": "Reviews",
+  "cat.docs": "Docs",
+  "cat.triage": "Triage",
+  "cat.maintenance": "Maint"
 }
