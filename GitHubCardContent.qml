@@ -15,6 +15,7 @@ ColumnLayout {
   property string filterMode: "all" // "all" | "prs" | "issues" | "unread"
   property int nowEpoch: Math.floor(Date.now() / 1000)
   property string metricMode: "contributions" // "contributions" | "impact"
+  property string expandedCategory: "" // expanded category key for detailed view
 
   signal refreshRequested()
   signal filterCycled()
@@ -29,6 +30,7 @@ ColumnLayout {
   readonly property var impactObj: (githubState && githubState.impact) ? githubState.impact : ({})
   readonly property var categoriesObj: (githubState && githubState.categories) ? githubState.categories : ({})
   readonly property var notificationsObj: (githubState && githubState.notifications) ? githubState.notifications : ({})
+  readonly property var activityFeed: asList(githubState && githubState.activityFeed)
   readonly property var weeksData: asList(calendar.weeks)
   readonly property int unreadCount: Number(notificationsObj.unreadCount || 0)
   readonly property var allNotifications: asList(notificationsObj.items)
@@ -58,6 +60,27 @@ ColumnLayout {
   function catStat(catKey) {
     var obj = cardRoot.categoriesObj[catKey]
     return obj ? obj : ({ count: 0, score: 0, share: 0 })
+  }
+
+  function categoryEvents(catKey) {
+    var out = []
+    var src = cardRoot.activityFeed
+    for (var i = 0; i < src.length; i++) {
+      var item = src[i]
+      if (!item) continue
+      if (item.category === catKey) {
+        out.push(item)
+      }
+    }
+    return out
+  }
+
+  function toggleCategory(catKey) {
+    if (cardRoot.expandedCategory === catKey) {
+      cardRoot.expandedCategory = ""
+    } else {
+      cardRoot.expandedCategory = catKey
+    }
   }
 
   spacing: 8
@@ -123,6 +146,15 @@ ColumnLayout {
   function toggleMetric() {
     cardRoot.metricMode = cardRoot.metricMode === "impact" ? "contributions" : "impact"
     cardRoot.metricToggled()
+  }
+
+  function categoryShortTag(category, kind) {
+    if (kind === "pr_merged") return "MERGED"
+    if (category === "reviews") return "REVIEW"
+    if (category === "docs") return "DOCS"
+    if (category === "triage") return "TRIAGE"
+    if (category === "maintenance") return "MAINT"
+    return "CODE"
   }
 
   // Header: handle + unread badge + last sync + refresh button
@@ -352,10 +384,11 @@ ColumnLayout {
         delegate: Rectangle {
           required property var modelData
           readonly property var stat: cardRoot.catStat(modelData.key)
+          readonly property bool isExpanded: cardRoot.expandedCategory === modelData.key
           radius: 4
-          color: Util.alpha(modelData.color, 0.14)
+          color: isExpanded ? Util.alpha(modelData.color, 0.22) : Util.alpha(modelData.color, 0.14)
           border.width: 1
-          border.color: Util.alpha(modelData.color, 0.4)
+          border.color: isExpanded ? modelData.color : Util.alpha(modelData.color, 0.4)
           implicitWidth: catLbl.implicitWidth + 10
           implicitHeight: 16
           PlainText {
@@ -365,6 +398,111 @@ ColumnLayout {
             font.pixelSize: 8
             font.bold: true
             color: modelData.color
+          }
+          MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: cardRoot.toggleCategory(modelData.key)
+          }
+        }
+      }
+    }
+
+    // Expanded category detail view
+    ColumnLayout {
+      visible: cardRoot.expandedCategory !== "" && cardRoot.metricMode === "impact"
+      Layout.fillWidth: true
+      spacing: 4
+
+      Repeater {
+        model: cardRoot.categoryEvents(cardRoot.expandedCategory)
+        delegate: Rectangle {
+          required property var modelData
+          Layout.fillWidth: true
+          Layout.minimumWidth: 0
+          clip: true
+          implicitHeight: rowCol.implicitHeight + 8
+          radius: 4
+          color: Util.alpha(Color.foreground, 0.04)
+          border.width: 1
+          border.color: Util.alpha(Color.foreground, 0.08)
+
+          ColumnLayout {
+            id: rowCol
+            anchors.fill: parent
+            anchors.margins: 4
+            spacing: 2
+
+            RowLayout {
+              Layout.fillWidth: true
+              spacing: 6
+
+              Rectangle {
+                radius: 2
+                color: Util.alpha(catColor, 0.2)
+                implicitWidth: tagText.implicitWidth + 6
+                implicitHeight: 12
+                PlainText {
+                  id: tagText
+                  anchors.centerIn: parent
+                  text: cardRoot.categoryShortTag(modelData.category, modelData.kind)
+                  font.pixelSize: 7
+                  font.bold: true
+                  color: catColor
+                }
+              }
+
+              PlainText {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: modelData.title || ""
+                font.pixelSize: Style.font.caption
+                color: Color.foreground
+                elide: Text.ElideRight
+                maximumLineCount: 1
+              }
+            }
+
+            RowLayout {
+              Layout.fillWidth: true
+              spacing: 4
+
+              PlainText {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: {
+                  var parts = []
+                  if (modelData.repo) parts.push(modelData.repo)
+                  if (modelData.count && modelData.count > 1) parts.push("×" + modelData.count)
+                  return parts.join(" · ")
+                }
+                font.pixelSize: 8
+                color: Util.alpha(Color.foreground, 0.55)
+                elide: Text.ElideRight
+                maximumLineCount: 1
+              }
+
+              PlainText {
+                text: cardRoot.relativeIsoTime(modelData.timestamp || modelData.date, cardRoot.nowEpoch)
+                font.pixelSize: 8
+                color: Util.alpha(Color.foreground, 0.48)
+              }
+            }
+          }
+
+          readonly property color catColor: (function() {
+            for (var i = 0; i < cardRoot.categorySpecs.length; i++) {
+              if (cardRoot.categorySpecs[i].key === modelData.category) return cardRoot.categorySpecs[i].color
+            }
+            return Color.accent
+          })()
+
+          MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: cardRoot.openUrlRequested(modelData.url)
           }
         }
       }
