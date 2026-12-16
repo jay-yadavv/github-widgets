@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#f8fafc"/><stop offset="1" stop-color="#e7edf5"/></linearGradient>
+    <linearGradient id="bar" x2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#eef3f8"/></linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#64748b" flood-opacity=".22"/></filter>
+  </defs>
+  <rect width="1280" height="720" rx="22" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1280" height="64" rx="22" fill="url(#bar)"/>
+  <rect y="42" width="1280" height="22" fill="url(#bar)"/>
+  <circle cx="32" cy="32" r="7" fill="#cbd5e1"/><circle cx="57" cy="32" r="7" fill="#cbd5e1"/><circle cx="82" cy="32" r="7" fill="#cbd5e1"/>
+  <text x="1080" y="39" fill="#334155" font-family="sans-serif" font-size="21" font-weight="700">⌘  GitHub  42</text>
+  <rect x="816" y="88" width="420" height="574" rx="18" fill="#ffffff" stroke="#d9e2ec" filter="url(#shadow)"/>
+  <text x="846" y="131" fill="#0f172a" font-family="sans-serif" font-size="17" font-weight="700">GitHub activity</text>
+  <text x="846" y="170" fill="#64748b" font-family="sans-serif" font-size="13">Impact score</text>
+  <text x="846" y="215" fill="#0f172a" font-family="sans-serif" font-size="42" font-weight="800">128</text>
+  <text x="1018" y="211" fill="#2563eb" font-family="sans-serif" font-size="13">+18 this week</text>
+  <text x="846" y="250" fill="#64748b" font-family="sans-serif" font-size="13">24-week contribution heatmap</text>
+  <g transform="translate(846 267)"><g fill="#dbeafe"><rect x="0" y="0" width="14" height="14" rx="3"/><rect x="20" y="0" width="14" height="14" rx="3" fill="#bfdbfe"/><rect x="40" y="0" width="14" height="14" rx="3" fill="#60a5fa"/><rect x="60" y="0" width="14" height="14" rx="3" fill="#2563eb"/><rect x="80" y="0" width="14" height="14" rx="3" fill="#dbeafe"/><rect x="100" y="0" width="14" height="14" rx="3" fill="#93c5fd"/><rect x="120" y="0" width="14" height="14" rx="3" fill="#1d4ed8"/><rect x="140" y="0" width="14" height="14" rx="3" fill="#dbeafe"/><rect x="160" y="0" width="14" height="14" rx="3" fill="#60a5fa"/><rect x="180" y="0" width="14" height="14" rx="3" fill="#bfdbfe"/><rect x="200" y="0" width="14" height="14" rx="3" fill="#2563eb"/><rect x="220" y="0" width="14" height="14" rx="3" fill="#dbeafe"/><rect x="240" y="0" width="14" height="14" rx="3" fill="#93c5fd"/><rect x="260" y="0" width="14" height="14" rx="3" fill="#1d4ed8"/><rect x="280" y="0" width="14" height="14" rx="3" fill="#dbeafe"/><rect x="300" y="0" width="14" height="14" rx="3" fill="#60a5fa"/><rect x="320" y="0" width="14" height="14" rx="3" fill="#bfdbfe"/><rect x="340" y="0" width="14" height="14" rx="3" fill="#2563eb"/><rect x="360" y="0" width="14" height="14" rx="3" fill="#dbeafe"/></g><g fill="#bfdbfe"><rect x="0" y="20" width="14" height="14" rx="3"/><rect x="20" y="20" width="14" height="14" rx="3" fill="#60a5fa"/><rect x="40" y="20" width="14" height="14" rx="3" fill="#dbeafe"/><rect x="60" y="20" width="14" height="14" rx="3" fill="#93c5fd"/><rect x="80" y="20" width="14" height="14" rx="3" fill="#2563eb"/><rect x="100" y="20" width="14" height="14" rx="3" fill="#dbeafe"/><rect x="120" y="20" width="14" height="14" rx="3" fill="#60a5fa"/><rect x="140" y="20" width="14" height="14" rx="3" fill="#1d4ed8"/><rect x="160" y="20" width="14" height="14" rx="3" fill="#bfdbfe"/><rect x="180" y="20" width="14" height="14" rx="3" fill="#dbeafe"/><rect x="200" y="20" width="14" height="14" rx="3" fill="#93c5fd"/><rect x="220" y="20" width="14" height="14" rx="3" fill="#2563eb"/><rect x="240" y="20" width="14" height="14" rx="3" fill="#dbeafe"/><rect x="260" y="20" width="14" height="14" rx="3" fill="#60a5fa"/><rect x="280" y="20" width="14" height="14" rx="3" fill="#bfdbfe"/><rect x="300" y="20" width="14" height="14" rx="3" fill="#1d4ed8"/><rect x="320" y="20" width="14" height="14" rx="3" fill="#dbeafe"/><rect x="340" y="20" width="14" height="14" rx="3" fill="#93c5fd"/><rect x="360" y="20" width="14" height="14" rx="3" fill="#2563eb"/></g></g>
+  <text x="846" y="350" fill="#64748b" font-family="sans-serif" font-size="13">Categories</text>
+  <rect x="846" y="370" width="92" height="30" rx="15" fill="#eff6ff"/><text x="861" y="390" fill="#2563eb" font-family="sans-serif" font-size="12" font-weight="700">Code 62%</text>
+  <rect x="948" y="370" width="102" height="30" rx="15" fill="#f0fdf4"/><text x="963" y="390" fill="#15803d" font-family="sans-serif" font-size="12" font-weight="700">Reviews 18%</text>
+  <rect x="1060" y="370" width="92" height="30" rx="15" fill="#fffbeb"/><text x="1075" y="390" fill="#b45309" font-family="sans-serif" font-size="12" font-weight="700">Docs 20%</text>
+  <line x1="846" y1="426" x2="1196" y2="426" stroke="#e2e8f0"/>
+  <text x="846" y="457" fill="#64748b" font-family="sans-serif" font-size="13">Recent activity</text>
+  <circle cx="858" cy="487" r="6" fill="#2563eb"/><text x="878" y="492" fill="#0f172a" font-family="sans-serif" font-size="13">Merged PR in jay-yadavv/widgets</text><text x="878" y="511" fill="#94a3b8" font-family="sans-serif" font-size="11">today · Code</text>
+  <circle cx="858" cy="548" r="6" fill="#15803d"/><text x="878" y="553" fill="#0f172a" font-family="sans-serif" font-size="13">Review requested in omarchy</text><text x="878" y="572" fill="#94a3b8" font-family="sans-serif" font-size="11">yesterday · Reviews</text>
+  <text x="42" y="650" fill="#64748b" font-family="sans-serif" font-size="18">Light surface · system accent blue · high-contrast controls</text>
+</svg>
