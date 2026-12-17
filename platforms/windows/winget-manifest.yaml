@@ -1,0 +1,17 @@
+PackageIdentifier: jay-yadavv.GitHubWidgets
+PackageVersion: 2.0.0
+PackageName: GitHub Widgets
+Publisher: jay-yadavv
+License: MIT
+ShortDescription: Cross-platform developer Impact Score and multi-forge activity CLI
+Installers:
+  - Architecture: x64
+    InstallerType: zip
+    NestedInstallerType: portable
+    NestedInstallerFiles:
+      - RelativeFilePath: gw.exe
+        PortableCommandAlias: gw
+    InstallerUrl: https://github.com/jay-yadavv/github-widgets/releases/download/v2.0.0/github-widgets-windows-amd64.zip
+    InstallerSha256: REPLACE_ON_RELEASE
+ManifestType: singleton
+ManifestVersion: 1.6.0

@@ -4,6 +4,28 @@ A lightweight GitHub contributions heatmap and PR/issue notification widget for 
 
 ![GitHub Widgets Omarchy Preview](docs/preview-dark.png)
 
+## Theme screenshots
+
+The widget follows the active system accent while keeping the same information
+hierarchy across its three surfaces:
+
+| Dark | Light | Glass |
+|---|---|---|
+| ![Dark theme](docs/preview-dark.png) | ![Light theme](docs/screenshots/theme-light.png) | ![Glass theme](docs/screenshots/theme-glass.png) |
+
+The screenshots show the same bar affordance, impact summary, heatmap,
+category pills, and notification rows in each surface. The Glass surface keeps
+the popup translucent so desktop wallpaper and accent colors remain visible.
+
+## Architecture
+
+The service fetches GitHub data through the authenticated `gh` CLI, writes a
+small atomic cache under the XDG cache directory, and lets the Quickshell bar
+and popup render from that cache. This keeps rendering responsive when the
+network is slow or unavailable.
+
+![GitHub Widgets architecture](docs/architecture.svg)
+
 ## Features
 
 - **Theme-matched 24-week heatmap** + Today, 7d, and streak stats
@@ -30,6 +52,14 @@ cd github-widgets && ./scripts/install-omarchy.sh
 - **Left click**: toggle popup · **Middle click**: force refresh · **Right click**: open notifications
 - **Filter pill**: `All` → `PRs` → `Issues` → `Unread`
 
+## Packages
+
+Release-oriented package definitions live alongside the project:
+
+- Arch Linux AUR: [`platforms/linux/PKGBUILD`](platforms/linux/PKGBUILD)
+- Homebrew: [`platforms/macos/github-widgets.rb`](platforms/macos/github-widgets.rb)
+- Windows Package Manager: [`platforms/windows/winget-manifest.yaml`](platforms/windows/winget-manifest.yaml)
+
 ## Development & Tests
 
 ```bash
@@ -39,7 +69,7 @@ omarchy plugin validate .
 
 ## Roadmap
 
-Tracked via GitHub Issues: Impact Score, contribution categories, GitLab & Codeberg, privacy controls, public profile page, and cross-platform Go CLI (Linux, macOS, Windows).
+Tracked via GitHub Issues: GitLab & Codeberg, privacy controls, public profile page, and the cross-platform Go CLI (Linux, macOS, Windows).
 
 ## License
 
